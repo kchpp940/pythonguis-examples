@@ -210,18 +210,18 @@ class MainWindow(QMainWindow):
             lambda qurl, browser=browser: self.update_urlbar(qurl, browser)
         )
         browser.titleChanged.connect(
-            lambda _, i=i, browser=browser: self.tabs.setTabText(
-                i, browser.page().title()
+            lambda _, browser=browser: self.tabs.setTabText(
+                self.tabs.indexOf(browser), browser.page().title()
             )
         )
         browser.titleChanged.connect(
-            lambda _, i=i, browser=browser: self.tabs.setTabToolTip(
-                i, browser.page().title()
+            lambda _, browser=browser: self.tabs.setTabToolTip(
+                self.tabs.indexOf(browser), browser.page().title()
             )
         )
         browser.loadFinished.connect(
-            lambda _, i=i, browser=browser: self.tabs.setTabText(
-                i, browser.page().title()
+            lambda _, browser=browser: self.tabs.setTabText(
+                self.tabs.indexOf(browser), browser.page().title()
             )
         )
 
@@ -279,13 +279,15 @@ class MainWindow(QMainWindow):
         )
 
         if filename:
-            html = self.tabs.currentWidget().page().toHtml()
-            with open(filename, "w") as f:
-                f.write(html.encode("utf8"))
+            def save_callback(html):
+                with open(filename, "w", encoding="utf-8") as f:
+                    f.write(html)
+
+            self.tabs.currentWidget().page().toHtml(save_callback)
 
     def print_page(self):
         dlg = QPrintPreviewDialog()
-        dlg.paintRequested.connect(self.browser.print_)
+        dlg.paintRequested.connect(self.tabs.currentWidget().print_)
         dlg.exec()
 
     def navigate_home(self):
