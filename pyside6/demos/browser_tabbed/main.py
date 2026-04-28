@@ -1,7 +1,7 @@
 import os
 import sys
 
-from PySide6.QtCore import QSize, Qt, QUrl, QSettings
+from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QAction, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtPrintSupport import QPrintPreviewDialog
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -186,25 +186,8 @@ class MainWindow(QMainWindow):
         navigate_mozarella_action.triggered.connect(self.navigate_mozarella)
         help_menu.addAction(navigate_mozarella_action)
 
-        history_menu = self.menuBar().addMenu("&History")
-
-        self.restore_last_closed_action = QAction(
-            QIcon(os.path.join("images", "ui-tab--plus.png")),
-            "Restore Last Closed Tab",
-            self,
-        )
-        self.restore_last_closed_action.setStatusTip("Restore the last closed tab")
-        self.restore_last_closed_action.setShortcut(QKeySequence("Ctrl+Shift+T"))
-        self.restore_last_closed_action.triggered.connect(self.restore_last_closed_tab)
-        self.restore_last_closed_action.setEnabled(False)
-        history_menu.addAction(self.restore_last_closed_action)
-
-        self.recently_closed_tabs = []
-        self.settings = QSettings("Mozarella", "Mozarella Ashbadger")
-
-        if not self.restore_session():
-            self.add_new_tab(QUrl("http://www.google.com"), "Homepage")
-            self.add_new_tab(QUrl("http://www.pythonguis.com"), "PythonGUIs")
+        self.add_new_tab(QUrl("http://www.google.com"), "Homepage")
+        self.add_new_tab(QUrl("http://www.pythonguis.com"), "PythonGUIs")
 
         self.show()
 
@@ -255,12 +238,6 @@ class MainWindow(QMainWindow):
         if self.tabs.count() < 2:
             return
 
-        browser = self.tabs.widget(i)
-        url = browser.url().toString()
-        title = self.tabs.tabText(i)
-        self.recently_closed_tabs.append({"url": url, "title": title})
-        self.restore_last_closed_action.setEnabled(True)
-
         self.tabs.removeTab(i)
 
     def update_title(self, browser):
@@ -308,7 +285,7 @@ class MainWindow(QMainWindow):
 
     def print_page(self):
         dlg = QPrintPreviewDialog()
-        dlg.paintRequested.connect(self.tabs.currentWidget().print_)
+        dlg.paintRequested.connect(self.browser.print_)
         dlg.exec()
 
     def navigate_home(self):
@@ -336,76 +313,6 @@ class MainWindow(QMainWindow):
 
         self.urlbar.setText(q.toString())
         self.urlbar.setCursorPosition(0)
-
-    def restore_last_closed_tab(self):
-        if self.recently_closed_tabs:
-            tab_info = self.recently_closed_tabs.pop()
-            self.add_new_tab(QUrl(tab_info["url"]), tab_info["title"])
-            if not self.recently_closed_tabs:
-                self.restore_last_closed_action.setEnabled(False)
-
-    def save_session(self):
-        self.settings.setValue("geometry", self.saveGeometry())
-        self.settings.setValue("windowState", self.saveState())
-
-        tabs = []
-        for i in range(self.tabs.count()):
-            browser = self.tabs.widget(i)
-            tabs.append({
-                "url": browser.url().toString(),
-                "title": self.tabs.tabText(i)
-            })
-        self.settings.setValue("tabs", tabs)
-        self.settings.setValue("current_tab", self.tabs.currentIndex())
-
-    def restore_session(self):
-        geometry = self.settings.value("geometry")
-        windowState = self.settings.value("windowState")
-        tabs = self.settings.value("tabs")
-        current_tab = self.settings.value("current_tab")
-
-        if tabs is None:
-            return False
-
-        if not isinstance(tabs, list):
-            try:
-                tabs = list(tabs)
-            except (TypeError, ValueError):
-                return False
-
-        if len(tabs) == 0:
-            return False
-
-        if geometry:
-            self.restoreGeometry(geometry)
-        if windowState:
-            self.restoreState(windowState)
-
-        restored_count = 0
-        for tab_info in tabs:
-            if isinstance(tab_info, dict):
-                url = tab_info.get("url", "")
-                title = tab_info.get("title", "Blank")
-                if url:
-                    self.add_new_tab(QUrl(url), title)
-                    restored_count += 1
-
-        if restored_count == 0:
-            return False
-
-        if current_tab is not None:
-            try:
-                tab_index = int(current_tab)
-                if 0 <= tab_index < self.tabs.count():
-                    self.tabs.setCurrentIndex(tab_index)
-            except (ValueError, TypeError):
-                pass
-
-        return True
-
-    def closeEvent(self, event):
-        self.save_session()
-        event.accept()
 
 
 if __name__ == "__main__":
