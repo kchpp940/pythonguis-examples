@@ -194,6 +194,12 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Mozarella Ashbadger")
         self.setWindowIcon(QIcon(os.path.join("images", "ma-icon-64.png")))
 
+    def _current_browser(self):
+        return self.tabs.currentWidget()
+
+    def _get_browser_index(self, browser):
+        return self.tabs.indexOf(browser)
+
     def add_new_tab(self, qurl=None, label="Blank"):
         if qurl is None:
             qurl = QUrl("")
@@ -210,20 +216,34 @@ class MainWindow(QMainWindow):
             lambda qurl, browser=browser: self.update_urlbar(qurl, browser)
         )
         browser.titleChanged.connect(
-            lambda _, i=i, browser=browser: self.tabs.setTabText(
-                i, browser.page().title()
+            lambda _, browser=browser: self._update_tab_title_for_browser(
+                browser
             )
         )
         browser.titleChanged.connect(
-            lambda _, i=i, browser=browser: self.tabs.setTabToolTip(
-                i, browser.page().title()
+            lambda _, browser=browser: self._update_tab_tooltip_for_browser(
+                browser
             )
         )
         browser.loadFinished.connect(
-            lambda _, i=i, browser=browser: self.tabs.setTabText(
-                i, browser.page().title()
+            lambda _, browser=browser: self._update_tab_title_for_browser(
+                browser
             )
         )
+
+    def _update_tab_title_for_browser(self, browser):
+        index = self._get_browser_index(browser)
+        if index != -1:
+            title = browser.page().title()
+            if title:
+                self.tabs.setTabText(index, title)
+
+    def _update_tab_tooltip_for_browser(self, browser):
+        index = self._get_browser_index(browser)
+        if index != -1:
+            title = browser.page().title()
+            if title:
+                self.tabs.setTabToolTip(index, title)
 
     def tab_open_doubleclick(self, i):
         if i == -1:  # No tab under the click
@@ -241,11 +261,14 @@ class MainWindow(QMainWindow):
         self.tabs.removeTab(i)
 
     def update_title(self, browser):
-        if browser != self.tabs.currentWidget():
+        if browser != self._current_browser():
             # If this signal is not from the current tab, ignore
             return
 
-        title = self.tabs.currentWidget().page().title()
+        title = self._current_browser().page().title()
+        self._update_window_title(title)
+
+    def _update_window_title(self, title):
         self.setWindowTitle("%s - Mozarella Ashbadger" % title)
 
     def navigate_mozarella(self):
@@ -285,7 +308,7 @@ class MainWindow(QMainWindow):
 
     def print_page(self):
         dlg = QPrintPreviewDialog()
-        dlg.paintRequested.connect(self.browser.print_)
+        dlg.paintRequested.connect(self.tabs.currentWidget().print_)
         dlg.exec()
 
     def navigate_home(self):
@@ -299,19 +322,23 @@ class MainWindow(QMainWindow):
         self.tabs.currentWidget().setUrl(q)
 
     def update_urlbar(self, q, browser=None):
-        if browser != self.tabs.currentWidget():
+        if browser != self._current_browser():
             # If this signal is not from the current tab, ignore
             return
 
-        if q.scheme() == "https":
+        self._update_ssl_icon(q)
+        self._update_urlbar_text(q)
+
+    def _update_ssl_icon(self, qurl):
+        if qurl.scheme() == "https":
             # Secure padlock icon
             self.httpsicon.setPixmap(QPixmap(os.path.join("images", "lock-ssl.png")))
-
         else:
             # Insecure padlock icon
             self.httpsicon.setPixmap(QPixmap(os.path.join("images", "lock-nossl.png")))
 
-        self.urlbar.setText(q.toString())
+    def _update_urlbar_text(self, qurl):
+        self.urlbar.setText(qurl.toString())
         self.urlbar.setCursorPosition(0)
 
 
