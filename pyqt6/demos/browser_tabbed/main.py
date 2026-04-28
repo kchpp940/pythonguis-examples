@@ -279,9 +279,11 @@ class MainWindow(QMainWindow):
         )
 
         if filename:
-            html = self.tabs.currentWidget().page().toHtml()
-            with open(filename, "w") as f:
-                f.write(html.encode("utf8"))
+            def save_html(html_content):
+                with open(filename, "w", encoding="utf-8") as f:
+                    f.write(html_content)
+
+            self.tabs.currentWidget().page().toHtml(save_html)
 
     def print_page(self):
         dlg = QPrintPreviewDialog()
